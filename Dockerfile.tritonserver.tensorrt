@@ -1,0 +1,155 @@
+FROM nvcr.io/nvidia/tritonserver:26.05-py3-sdk AS triton-sdk
+FROM nvcr.io/nvidia/tensorrt:26.05-py3 AS tensorrt
+
+FROM nvcr.io/nvidia/tritonserver:26.05-py3
+
+USER root
+
+# Keep root home consistent with runtime shell expansion (~)
+RUN mkdir -p /home/jovyan/.ssh /root \
+    && chmod 700 /home/jovyan/.ssh \
+    && ln -sfn /home/jovyan/.ssh /root/.ssh
+ENV HOME=/home/jovyan
+
+# --- Triton SDK: Performance Analyzer, GenAI-Perf, Model Analyzer, client libs ---
+# Binaries
+COPY --from=triton-sdk /usr/local/bin/perf_analyzer /usr/local/bin/perf_analyzer
+COPY --from=triton-sdk /usr/local/bin/genai-perf /usr/local/bin/genai-perf
+COPY --from=triton-sdk /usr/local/bin/model-analyzer /usr/local/bin/model-analyzer
+# Python packages
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/perf_analyzer /usr/local/lib/python3.12/dist-packages/perf_analyzer
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/perf_analyzer-2.60.0.dist-info /usr/local/lib/python3.12/dist-packages/perf_analyzer-2.60.0.dist-info
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/genai_perf /usr/local/lib/python3.12/dist-packages/genai_perf
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/genai_perf-0.0.16.post1.dist-info /usr/local/lib/python3.12/dist-packages/genai_perf-0.0.16.post1.dist-info
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/model_analyzer /usr/local/lib/python3.12/dist-packages/model_analyzer
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/triton_model_analyzer-1.54.0.dist-info /usr/local/lib/python3.12/dist-packages/triton_model_analyzer-1.54.0.dist-info
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/tritonclient /usr/local/lib/python3.12/dist-packages/tritonclient
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/tritonclient-2.69.0.dist-info /usr/local/lib/python3.12/dist-packages/tritonclient-2.69.0.dist-info
+COPY --from=triton-sdk /usr/local/lib/python3.12/dist-packages/tritonclientutils /usr/local/lib/python3.12/dist-packages/tritonclientutils
+# C++ client libraries, headers, and example binaries
+COPY --from=triton-sdk /workspace/install /workspace/install
+
+# Include TensorRT Python bindings from the TensorRT image.
+# (trtexec, libnvinfer*, cuDNN, and all CUDA libs are already present in the Triton base image.)
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/tensorrt /usr/local/lib/python3.12/dist-packages/tensorrt
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/tensorrt-10.16.1.11.dist-info /usr/local/lib/python3.12/dist-packages/tensorrt-10.16.1.11.dist-info
+# Polygraphy (TensorRT graph debug/inspection tool)
+RUN PIP_CONFIG_FILE=/dev/null pip install --no-cache-dir -i https://pypi.org/simple polygraphy
+# CUDA Python bindings (cuda.bindings, cuda.core, cuda.pathfinder)
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/cuda /usr/local/lib/python3.12/dist-packages/cuda
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/cuda_bindings-13.2.0.dist-info /usr/local/lib/python3.12/dist-packages/cuda_bindings-13.2.0.dist-info
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/cuda_core-0.7.0.dist-info /usr/local/lib/python3.12/dist-packages/cuda_core-0.7.0.dist-info
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/cuda_pathfinder-1.5.4.dist-info /usr/local/lib/python3.12/dist-packages/cuda_pathfinder-1.5.4.dist-info
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/cuda_python-13.2.0.dist-info /usr/local/lib/python3.12/dist-packages/cuda_python-13.2.0.dist-info
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/cuda_toolkit-13.2.1.dist-info /usr/local/lib/python3.12/dist-packages/cuda_toolkit-13.2.1.dist-info
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/nvidia_cuda_cccl-13.2.75.dist-info /usr/local/lib/python3.12/dist-packages/nvidia_cuda_cccl-13.2.75.dist-info
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/nvidia_cuda_nvrtc-13.2.78.dist-info /usr/local/lib/python3.12/dist-packages/nvidia_cuda_nvrtc-13.2.78.dist-info
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/nvidia_cuda_runtime-13.2.75.dist-info /usr/local/lib/python3.12/dist-packages/nvidia_cuda_runtime-13.2.75.dist-info
+# Numba CUDA backend
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/numba_cuda /usr/local/lib/python3.12/dist-packages/numba_cuda
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/numba_cuda-0.30.1.dist-info /usr/local/lib/python3.12/dist-packages/numba_cuda-0.30.1.dist-info
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/_numba_cuda_redirector.pth /usr/local/lib/python3.12/dist-packages/_numba_cuda_redirector.pth
+COPY --from=tensorrt /usr/local/lib/python3.12/dist-packages/_numba_cuda_redirector.py /usr/local/lib/python3.12/dist-packages/_numba_cuda_redirector.py
+
+# Install system dependencies
+RUN mkdir -p /var/lib/apt/lists/partial \
+    && apt-get update && apt-get install -y --no-install-recommends \
+    htop \
+    ffmpeg \
+    build-essential \
+    git \
+    curl \
+    wget \
+    unzip \
+    rsync \
+    sudo \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install ngrok
+RUN curl -fsSL https://ngrok-agent.s3.amazonaws.com/ngrok.asc \
+        | tee /etc/apt/trusted.gpg.d/ngrok.asc >/dev/null \
+    && echo "deb https://ngrok-agent.s3.amazonaws.com buster main" \
+        | tee /etc/apt/sources.list.d/ngrok.list \
+    && apt-get update \
+    && apt-get install -y ngrok \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install NVIDIA NGC CLI
+RUN wget -qO /tmp/ngccli.zip https://ngc.nvidia.com/downloads/ngccli_cat_linux.zip \
+    && unzip -q /tmp/ngccli.zip -d /tmp \
+    && mv /tmp/ngc-cli /opt/ngc-cli \
+    && ln -sf /opt/ngc-cli/ngc /usr/local/bin/ngc \
+    && rm -rf /tmp/ngccli.zip /tmp/ngc-cli
+
+# Install MinIO client (mc)
+RUN curl -fsSL https://dl.min.io/client/mc/release/linux-amd64/mc \
+        -o /usr/local/bin/mc \
+    && chmod +x /usr/local/bin/mc
+
+# Install Miniconda
+RUN wget -qO /tmp/miniconda.sh https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh \
+    && bash /tmp/miniconda.sh -b -p /opt/miniconda \
+    && rm -f /tmp/miniconda.sh \
+    && /opt/miniconda/bin/conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main \
+    && /opt/miniconda/bin/conda tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r \
+    && /opt/miniconda/bin/conda clean -afy
+
+ENV PATH=/opt/miniconda/bin:${PATH}
+ENV LD_LIBRARY_PATH=/workspace/install/lib:${LD_LIBRARY_PATH}
+
+# Triton DALI wheel can shadow pip/conda optree with an incomplete module layout.
+RUN printf '%s\n' '#!/usr/bin/env bash' \
+    'if [[ -n "${PYTHONPATH:-}" ]]; then' \
+    '  export PYTHONPATH="${PYTHONPATH//\/opt\/tritonserver\/backends\/dali\/wheel\/dali:}"' \
+    '  export PYTHONPATH="${PYTHONPATH//:\/opt\/tritonserver\/backends\/dali\/wheel\/dali/}"' \
+    '  export PYTHONPATH="${PYTHONPATH#/opt/tritonserver/backends/dali/wheel/dali}"' \
+    'fi' \
+    > /etc/profile.d/clean-pythonpath.sh \
+    && chmod 644 /etc/profile.d/clean-pythonpath.sh
+
+# Enable `conda activate` for interactive shells without per-user `conda init`
+RUN printf '%s\n' 'source /opt/miniconda/etc/profile.d/conda.sh' > /etc/profile.d/conda.sh \
+    && chmod 644 /etc/profile.d/conda.sh \
+        && if ! grep -qxF 'source /opt/miniconda/etc/profile.d/conda.sh' /etc/bash.bashrc; then \
+                 echo 'source /opt/miniconda/etc/profile.d/conda.sh' >> /etc/bash.bashrc; \
+             fi \
+        && if ! grep -qxF 'conda activate base >/dev/null 2>&1 || true' /etc/bash.bashrc; then \
+                 echo 'conda activate base >/dev/null 2>&1 || true' >> /etc/bash.bashrc; \
+             fi
+
+# Ensure conda TOS cache is writable regardless of runtime user
+RUN mkdir -p /root/.cache/conda-anaconda-tos /home/jovyan/.cache/conda-anaconda-tos \
+    && chmod -R 777 /root/.cache/conda-anaconda-tos /home/jovyan/.cache/conda-anaconda-tos
+
+# Install code-server
+RUN curl -fsSL https://code-server.dev/install.sh | bash -e
+
+# Install helper script for installing additional apps
+RUN printf '#!/usr/bin/env bash\nset -e\nif [ "$#" -eq 0 ]; then\n  echo "Usage: install-app <apt-package> [more-packages...]"\n  exit 1\nfi\nmkdir -p /var/lib/apt/lists/partial\napt-get update\napt-get install -y "$@"\n' > /usr/local/bin/install-app \
+    && chmod +x /usr/local/bin/install-app
+
+# Install JupyterLab + server proxy + code-server proxy
+# Use conda to install packages (more reliable for environment setup)
+RUN /opt/miniconda/bin/conda install -y -q \
+    six \
+    python-dateutil \
+    jupyterlab \
+    jupyter-server-proxy \
+    && /opt/miniconda/bin/pip install --no-cache-dir jupyter-codeserver-proxy uv \
+    && /opt/miniconda/bin/jupyter server extension enable --sys-prefix jupyter_server_proxy \
+    && /opt/miniconda/bin/conda clean -afy
+
+# Configure notebook checkpoints to use a different directory
+RUN mkdir -p /etc/jupyter /tmp/jupyter_checkpoints \
+    && printf "c.FileCheckpoints.checkpoint_dir = '/tmp/jupyter_checkpoints'\n" > /etc/jupyter/jupyter_server_config.py \
+    && printf "c.FileCheckpoints.checkpoint_dir = '/tmp/jupyter_checkpoints'\n" > /etc/jupyter/jupyter_notebook_config.py
+
+# Start script to keep Dockerfile CMD short
+RUN printf '#!/usr/bin/env bash\nset -e\nexport HOME=/home/jovyan\nif [[ -n "${PYTHONPATH:-}" ]]; then\n  export PYTHONPATH="${PYTHONPATH//\/opt\/tritonserver\/backends\/dali\/wheel\/dali:}"\n  export PYTHONPATH="${PYTHONPATH//:\/opt\/tritonserver\/backends\/dali\/wheel\/dali/}"\n  export PYTHONPATH="${PYTHONPATH#/opt/tritonserver/backends/dali/wheel/dali}"\nfi\nsource /opt/miniconda/etc/profile.d/conda.sh\nconda activate base\nBASE_URL="/${RUNAI_PROJECT:-}/${RUNAI_JOB_NAME:-}"\nBASE_URL="$(echo "$BASE_URL" | sed "s#//*#/#g")"\nexec jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --ServerApp.base_url="$BASE_URL" --ServerApp.root_dir=/ --ServerApp.token=""\n' \
+    > /start.sh \
+    && chmod +x /start.sh
+
+# Set entrypoint (short form, open from /)
+CMD ["/start.sh"]
