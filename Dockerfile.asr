@@ -66,12 +66,17 @@ RUN printf '#!/usr/bin/env bash\nset -e\nif [ "$#" -eq 0 ]; then\n  echo "Usage:
 	&& chmod +x /usr/local/bin/install-app
 
 # Install JupyterLab + server proxy + code-server proxy
-RUN /opt/miniconda/bin/pip install --no-cache-dir -i https://pypi.org/simple \
-	jupyterlab \
-	jupyter-server-proxy \
-	jupyter-codeserver-proxy \
+RUN /opt/miniconda/bin/pip install --no-cache-dir \
+    -i https://pypi.org/simple \
+    --extra-index-url https://download.pytorch.org/whl/cu132 \
+    jupyterlab \
+    jupyter-server-proxy \
+    jupyter-codeserver-proxy \
     numpy pandas nvidia-riva-client jiwer librosa soundfile \
-	&& jupyter server extension enable --sys-prefix jupyter_server_proxy
+    "nemo-toolkit[asr]" \
+    torch torchaudio \
+    kaldialign \
+ && jupyter server extension enable --sys-prefix jupyter_server_proxy
 
 # Configure notebook checkpoints to use a different directory
 RUN mkdir -p /etc/jupyter /tmp/jupyter_checkpoints \
