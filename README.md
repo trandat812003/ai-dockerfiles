@@ -27,7 +27,7 @@ docker run --rm -p 8888:8888 -v $(pwd):/workspace imagebase:latest
 
 | Branch | Mục đích | Base Image |
 |---|---|---|
-| [`asr`](../../tree/asr) | Chạy & test NVIDIA NIM Nemotron ASR Streaming (gọn, chỉ cho NIM) | `nvcr.io/nim/nvidia/nemotron-asr-streaming` |
+| [`nim`](../../tree/nim) | Phát triển & test ASR streaming với NVIDIA NIM Nemotron + NeMo | `nvcr.io/nim/nvidia/nemotron-asr-streaming` |
 | [`nemo`](../../tree/nemo) | Train / fine-tune / eval ASR bằng NVIDIA NeMo | `nvcr.io/nvidia/nemo:26.06` |
 | [`riva`](../../tree/riva) | Convert model (`nemo2riva`) & test NVIDIA Riva Speech | `nvcr.io/nvidia/riva/riva-speech:2.19.0` |
 | [`triton-tensorrt`](../../tree/triton-tensorrt) | Full-stack Triton + TensorRT + k2 / icefall / sherpa-onnx + Tailscale | `nvcr.io/nvidia/tritonserver:26.05-py3` |
