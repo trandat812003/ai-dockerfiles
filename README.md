@@ -31,7 +31,6 @@ docker run --rm -p 8888:8888 -v $(pwd):/workspace imagebase:latest
 | [`nemo`](../../tree/nemo) | Train / fine-tune / eval ASR bằng NVIDIA NeMo | `nvcr.io/nvidia/nemo:26.06` |
 | [`riva`](../../tree/riva) | Convert model (`nemo2riva`) & test NVIDIA Riva Speech | `nvcr.io/nvidia/riva/riva-speech:2.19.0` |
 | [`triton-tensorrt`](../../tree/triton-tensorrt) | Full-stack Triton + TensorRT + k2 / icefall / sherpa-onnx + Tailscale | `nvcr.io/nvidia/tritonserver:26.05-py3` |
-| [`vllm`](../../tree/vllm) | Môi trường vLLM (Gemma 4 / Qwen 3.5) + Gemini/OpenAI API để xử lý dataset | `vllm/vllm-openai:latest` |
 | [`itn-llm`](../../tree/itn-llm) | Tool CLI convert **ITN** bằng vLLM (tự động chọn GPU & auto-quant theo VRAM) | `vllm/vllm-openai:latest` |
 | [`semantic-wer`](../../tree/semantic-wer) | Tool CLI chấm **Semantic WER** cho ASR tiếng Việt bằng vLLM | `vllm/vllm-openai:latest` |
 
