@@ -1,12 +1,32 @@
-# Speech & LLM Dockerfiles
+# Speech & LLM Dockerfiles (`main` = Imagebase)
 
-Tổng hợp các Docker image cho công việc **ASR (Speech-to-Text), LLM (vLLM), Triton/TensorRT, ITN và đánh giá Semantic WER** — mỗi image nằm trên **1 branch riêng** kèm `Dockerfile` và `README.md` hướng dẫn chi tiết.
+Branch `main` chứa **Imagebase** (môi trường làm việc cơ bản JupyterLab + Code Server dùng trên RunAI / server Linux). Các Docker image chuyên dụng khác nằm trên từng **branch riêng** bên dưới.
 
-## Danh sách các branch
+## Imagebase (`main`)
+
+### Làm gì
+Môi trường làm việc base (JupyterLab + VS Code Web) dùng chung trên RunAI hoặc server Linux.
+
+### Có những gì
+- **Base**: `jupyter/scipy-notebook`
+- **Dev tools**: Miniconda, `code-server` (mở ngay trong Jupyter Launcher), `uv`, `git`, `rsync`, `ffmpeg`, `htop`, `sudo` (passwordless), script `install-app`
+- **Cloud / Infra CLI**: NVIDIA `ngc`, MinIO `mc`, `ngrok`
+
+### Cách dùng
+```bash
+# Build
+docker build -t imagebase:latest .
+
+# Chạy (mở JupyterLab tại http://localhost:8888)
+docker run --rm -p 8888:8888 -v $(pwd):/workspace imagebase:latest
+```
+
+---
+
+## Các branch Docker khác
 
 | Branch | Mục đích | Base Image |
 |---|---|---|
-| [`imagebase`](../../tree/imagebase) | Môi trường base JupyterLab + Code Server + Miniconda + NGC/MinIO/ngrok | `jupyter/scipy-notebook` |
 | [`asr`](../../tree/asr) | Phát triển & test ASR streaming với NVIDIA NIM Nemotron + NeMo | `nvcr.io/nim/nvidia/nemotron-asr-streaming` |
 | [`nemo`](../../tree/nemo) | Train / fine-tune / eval ASR bằng NVIDIA NeMo | `nvcr.io/nvidia/nemo:26.06` |
 | [`riva`](../../tree/riva) | Convert model (`nemo2riva`) & test NVIDIA Riva Speech | `nvcr.io/nvidia/riva/riva-speech:2.19.0` |
@@ -17,13 +37,8 @@ Tổng hợp các Docker image cho công việc **ASR (Speech-to-Text), LLM (vLL
 | [`itn-llm`](../../tree/itn-llm) | Tool CLI convert **ITN** bằng vLLM (tự động chọn GPU & auto-quant theo VRAM) | `vllm/vllm-openai:latest` |
 | [`semantic-wer`](../../tree/semantic-wer) | Tool CLI chấm **Semantic WER** cho ASR tiếng Việt bằng vLLM | `vllm/vllm-openai:latest` |
 
-## Cách dùng nhanh
-
 ```bash
-# Chuyển sang branch chứa image cần build
+# Chuyển sang branch cần build
 git checkout <ten-branch>
-
-# Xem hướng dẫn chi tiết và build trực tiếp
-cat README.md
 docker build -t <ten-branch>:latest .
 ```
